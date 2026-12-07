@@ -1,0 +1,81 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build the archive a stranger downloads
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          stage="/tmp/rsr-$version"
+          mkdir -p "$stage"
+          cp -r SPEC.md README.md CHANGELOG.md LICENSE schema vectors js \
+                rsr_check.py conformance.py "$stage/"
+          tar -C /tmp -czf "rsr-$version.tar.gz" "rsr-$version"
+          ( cd /tmp && sha256sum "rsr-$version.tar.gz" > "rsr-$version.tar.gz.sha256" )
+
+      - name: Run the suite from the extracted archive
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p /tmp/proof
+          tar -C /tmp/proof -xzf "rsr-$version.tar.gz"
+          cd "/tmp/proof/rsr-$version"
+          python3 conformance.py | tee /tmp/python-verdict.txt
+          node js/conformance.mjs | tee /tmp/node-verdict.txt
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          vectors=$(python3 -c "import json; print(len(json.load(open('vectors/manifest.json'))['vectors']))")
+          python_verdict=$(tail -1 /tmp/python-verdict.txt)
+          node_verdict=$(tail -1 /tmp/node-verdict.txt)
+
+          {
+            echo "The record format, with everything needed to implement and test it:"
+            echo "\`SPEC.md\`, the schemas for 1.0 and 1.1, $vectors conformance vectors, and two checkers"
+            echo "that share no code - one standard-library Python file, one Node module."
+            echo
+            echo "Extract \`rsr-$version.tar.gz\` and run both:"
+            echo
+            echo '```sh'
+            echo "python3 conformance.py"
+            echo "node js/conformance.mjs"
+            echo '```'
+            echo
+            echo "On this release they printed:"
+            echo
+            echo "- Python: \`$python_verdict\`"
+            echo "- Node: \`$node_verdict\`"
+            echo
+            echo "Every vector that must fail names the check that must fail, so a checker that"
+            echo "rejects everything cannot pass."
+            echo
+            echo "\`rsr/1.0\` records keep verifying. Format 1.1 adds a signature block and a timestamp"
+            echo "block and moves no field."
+          } > /tmp/notes.md
+
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "RSR $version" \
+            --notes-file /tmp/notes.md \
+            "rsr-$version.tar.gz" "rsr-$version.tar.gz.sha256"

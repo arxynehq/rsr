@@ -16,12 +16,26 @@ python3 rsr_check.py the-record.json
 ```
 
 It prints every check by name, and exits non-zero when the record does not hold.
-Python's standard library is all it needs; there is nothing to install. Add `--json`
-for a machine-readable answer.
+Nothing of ours is installed and no network is used. Add `--json` for a machine-readable
+answer.
 
-A signed or timestamped record is checked by the same command: the signature against
-the key the record names, the timestamp against the certificate the record pins. No
-account, no service, no network.
+**Three verdicts, never two.** A check that cannot run on your machine is reported as
+skipped and the verdict becomes `unverified` — never `valid`. Exit is 0 for valid, 1 for
+invalid, 3 for unverified.
+
+Two checks need a library, and the rest run without one:
+
+- A record that carries its case as YAML text needs `pyyaml` to compare that text with
+  the hashed inputs. Most records from a run do.
+- A signed record needs `cryptography` to verify the signature bytes. Without it the
+  signature's key, id and digest are still checked.
+
+```sh
+pip install pyyaml cryptography
+```
+
+A timestamp's own signature needs `openssl` on the PATH; without it the chain check is
+skipped and the record is `unverified`, not valid.
 
 ## If you write software that reads records
 

@@ -1,2 +1,4 @@
 __pycache__/
 *.pyc
+rsr-*.tar.gz
+rsr-*.tar.gz.sha256
