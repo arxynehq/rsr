@@ -28,7 +28,7 @@ jobs:
           cp -r SPEC.md README.md CHANGELOG.md LICENSE schema vectors js \
                 rsr_check.py conformance.py "$stage/"
           tar -C /tmp -czf "/tmp/rsr-$version.tar.gz" "rsr-$version"
-          sha256sum "/tmp/rsr-$version.tar.gz" > "/tmp/rsr-$version.tar.gz.sha256"
+          ( cd /tmp && sha256sum "rsr-$version.tar.gz" > "rsr-$version.tar.gz.sha256" )
 
       - name: Run the suite from the extracted archive
         run: |
