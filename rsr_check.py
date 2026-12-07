@@ -19,9 +19,12 @@ checks the signature's digest, key id and signature bytes, and when it carries
 timestamps it checks each digest. Verifying the signature bytes needs an Ed25519
 implementation; without one that check is reported as skipped.
 
-What it does not check: the RFC 3161 certificate chain, and whether the physics
-is right. The specification names the OpenSSL command for the chain, and no
-record can prove the physics.
+The RFC 3161 chain is verified with OpenSSL when it is on the path: the token
+must verify against the certificates it carries, and the certificate the record
+pins must be one of them. Without OpenSSL that check is reported as skipped,
+with the command to run by hand.
+
+No record can prove the physics.
 """
 
 from __future__ import annotations
@@ -30,7 +33,11 @@ import base64
 import binascii
 import hashlib
 import json
+import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 VERSIONS = ("1.0", "1.1")
@@ -163,7 +170,60 @@ def ed25519_verify(public_key: bytes, signature: bytes, message: bytes) -> bool:
     return True
 
 
-def check(document: dict, witness=None) -> list[tuple[str, str, str]]:
+def timestamp_chain(entry: dict, payload_text: str) -> tuple[bool, str]:
+    """Verify one RFC 3161 token with OpenSSL: (ok, detail).
+
+    The token is checked against the certificates it carries, and the
+    certificate the record pins must be one of them. Trust on a stranger's
+    record comes from that pin, not from a certificate bundle on this machine.
+    """
+    openssl = shutil.which("openssl")
+    if not openssl:
+        raise LookupError("no openssl on PATH; the specification names the command")
+    try:
+        response = base64.b64decode(str(entry.get("response") or ""), validate=True)
+    except (binascii.Error, ValueError) as exc:
+        return False, f"the token is not base64 ({exc})"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        (work / "response.der").write_bytes(response)
+        (work / "payload.bin").write_bytes(payload_text.encode("utf-8"))
+        done = subprocess.run(
+            [openssl, "ts", "-reply", "-in", "response.der", "-token_out", "-out", "token.der"],
+            cwd=work, capture_output=True, text=True,
+        )
+        if done.returncode != 0:
+            return False, "the token is not an RFC 3161 response"
+        done = subprocess.run(
+            [openssl, "pkcs7", "-inform", "DER", "-in", "token.der", "-print_certs", "-out", "certs.pem"],
+            cwd=work, capture_output=True, text=True,
+        )
+        if done.returncode != 0 or not (work / "certs.pem").is_file():
+            return False, "the token carries no certificate"
+        done = subprocess.run(
+            [openssl, "ts", "-verify", "-in", "response.der", "-data", "payload.bin", "-CAfile", "certs.pem"],
+            cwd=work, capture_output=True, text=True,
+        )
+        if done.returncode != 0:
+            return False, "the token does not verify against the certificates it carries"
+
+        pems = (work / "certs.pem").read_text(encoding="utf-8", errors="replace")
+        digests = []
+        for index, pem in enumerate(re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", pems, re.S)):
+            cert = work / f"cert{index}.pem"
+            cert.write_text(pem, encoding="utf-8")
+            der = subprocess.run(
+                [openssl, "x509", "-in", str(cert), "-outform", "DER"], cwd=work, capture_output=True
+            ).stdout
+            digests.append(hashlib.sha256(der).hexdigest())
+    stated = str(entry.get("certificate_sha256") or "")
+    if stated not in digests:
+        return False, f"the record pins {stated}, and the token carries {digests}"
+    return True, ""
+
+
+def check(document: dict, witness=None, base: Path | None = None) -> list[tuple[str, str, str]]:
     """Every check as ``(name, state, detail)`` with state ok, failed or skipped."""
     checks: list[tuple[str, str, str]] = []
 
@@ -269,18 +329,27 @@ def check(document: dict, witness=None) -> list[tuple[str, str, str]]:
             add(f"timestamps[{index}].digest", stated_digest == expected,
                 "" if stated_digest == expected
                 else f"entry says {stated_digest!r}, the record gives {expected!r}")
-        add("timestamps.chain", False, "the RFC 3161 chain needs OpenSSL; see the specification", skipped=True)
+        for index, entry in enumerate(timestamps):
+            if not isinstance(entry, dict):
+                continue
+            try:
+                ok, detail = timestamp_chain(entry, canonical(attestation_body(document, with_signature=True)))
+            except LookupError as exc:
+                add(f"timestamps[{index}].chain", False, str(exc), skipped=True)
+            else:
+                add(f"timestamps[{index}].chain", ok, detail)
 
     release = document.get("release")
     if isinstance(release, dict):
-        beside = Path(str(release.get("file") or ""))
+        # The file a release record names may sit beside it. Absent is not a
+        # failure: a record travels on its own. Present, it must be the file the
+        # record names, because a record can be intact while its file was replaced.
+        beside = (base or Path.cwd()) / str(release.get("file") or "")
         if beside.is_file():
             actual = "sha256:" + hashlib.sha256(beside.read_bytes()).hexdigest()
-            add("release.file", actual == release.get("file_sha256"),
+            add("release.bytes", actual == release.get("file_sha256"),
                 "" if actual == release.get("file_sha256")
-                else "the file beside this record is not the one it names")
-        else:
-            add("release.file", False, "not beside the record", skipped=True)
+                else f"{beside.name} hashes to {actual}, the record says {release.get('file_sha256')}")
 
     return checks
 
@@ -324,7 +393,7 @@ def main(argv: list[str]) -> int:
         print(f"{path}: a record is a JSON object", file=sys.stderr)
         return 2
 
-    checks = check(document)
+    checks = check(document, base=path.parent)
     state = verdict(checks)
     if as_json:
         print(json.dumps({

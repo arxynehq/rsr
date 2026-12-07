@@ -17,7 +17,7 @@ at [docs.arxyne.com/rsr](https://docs.arxyne.com/rsr/).
 |---|---|
 | [SPEC.md](SPEC.md) | the normative specification, rsr/1.0 and rsr/1.1 |
 | `schema/1.0.json`, `schema/1.1.json` | the published schemas |
-| `vectors/` | conformance vectors: every one with an expected verdict and reason |
+| `vectors/` | 15 conformance vectors: every one with an expected verdict and reason |
 | `rsr_check.py` | a record checker in Python's standard library, one file, no dependencies |
 | `conformance.py` | runs every vector through the Python checker |
 | `js/rsr-check.mjs` | a second implementation in JavaScript, standard library only |
@@ -31,7 +31,7 @@ python3 conformance.py
 node js/conformance.mjs
 ```
 
-Both must print `12/12 vectors conform`. Before publishing, `python3 sync.py --check`
+Both must print `15/15 vectors conform`. Before publishing, `python3 sync.py --check`
 confirms the schema copies here are byte-identical to the ones Arxyne publishes.
 
 To hold the product to the standard, run the product's own checker over the same

@@ -25,20 +25,27 @@ const REASONS = {
   "case-mismatch": "case",
   "signature-mismatch": "signature.digest",
   "timestamp-mismatch": "timestamps[0].digest",
+  "timestamp-chain-mismatch": "timestamps[0].chain",
+  "release-bytes-mismatch": "release.bytes",
 };
+
+/** A check a partial implementation may defer, and still be honest. */
+const DEFERRABLE = new Set(["timestamps[0].chain", "signature.value"]);
 
 const manifest = JSON.parse(readFileSync(join(ROOT, "vectors", "manifest.json"), "utf8"));
 let failures = 0;
 
 for (const vector of manifest.vectors) {
   const document = JSON.parse(readFileSync(join(ROOT, "vectors", vector.file), "utf8"));
-  const checks = check(document, vector.case_yaml_parsed);
+  const checks = check(document, vector.case_yaml_parsed, dirname(join(ROOT, "vectors", vector.file)));
   const failed = checks.filter((c) => c.state === "failed").map((c) => c.name);
   const deferred = checks.filter((c) => c.state === "skipped").map((c) => c.name);
   const problems = [];
 
   if (vector.expect === "valid") {
     if (failed.length) problems.push(`failed ${JSON.stringify(failed.sort())}`);
+    const unproven = deferred.filter((name) => !DEFERRABLE.has(name));
+    if (unproven.length) problems.push(`unproven ${JSON.stringify(unproven.sort())}`);
   } else {
     const wanted = REASONS[vector.reason];
     if (verdict(checks) !== "invalid") problems.push(`verdict ${verdict(checks)}, not invalid`);

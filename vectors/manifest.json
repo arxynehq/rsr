@@ -147,6 +147,30 @@
       "expect": "invalid",
       "file": "1.1/tampered-timestamp.json",
       "reason": "timestamp-mismatch"
+    },
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 2.5,
+        "freestream_velocity_mps": 25,
+        "iterations": 500,
+        "nprocs": 8,
+        "reference_area_m2": 2.13
+      },
+      "expect": "invalid",
+      "file": "1.1/tampered-token.json",
+      "note": "one byte of the TSA token changed; the digest still matches, so only the chain check catches it",
+      "reason": "timestamp-chain-mismatch"
+    },
+    {
+      "expect": "valid",
+      "file": "1.1/release-sample/record.json",
+      "note": "a release record with its file beside it; the bytes are compared"
+    },
+    {
+      "expect": "invalid",
+      "file": "1.1/release-replaced/record.json",
+      "note": "same record, and the file beside it changed",
+      "reason": "release-bytes-mismatch"
     }
   ]
 }

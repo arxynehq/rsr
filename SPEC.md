@@ -179,17 +179,22 @@ present**. Sign first, timestamp last: signing again afterwards changes the
 payload, and a checker must report the timestamp as stale rather than verify it
 against different bytes.
 
-To verify a token:
+To verify a token, in four commands:
 
 ```sh
-base64 -d response.b64 > token.der
-openssl ts -reply -in token.der -token_out -out token.tsr
-openssl ts -verify -in token.tsr -data payload.bin -CAfile tsa-chain.pem
+base64 -d token.b64 > response.der                          # the response field
+printf '%s' '<canonical payload>' > payload.bin             # the text section 7 defines
+openssl ts -reply -in response.der -token_out -out token.der
+openssl pkcs7 -inform DER -in token.der -print_certs -out certs.pem
+openssl ts -verify -in response.der -data payload.bin -CAfile certs.pem
 ```
 
-`payload.bin` is the UTF-8 canonical text of the digest payload. The token's
-message imprint must equal `digest`, the certificate it names must hash to
-`certificate_sha256`, and it must carry the timeStamping extended key usage.
+`Verification: OK` means the token is intact and was signed by one of the
+certificates it carries. Trust on a stranger's record comes from the next step,
+not from a bundle on your machine: the certificate the record pins as
+`certificate_sha256` must be one of those certificates, and it must carry the
+timeStamping extended key usage. Both checkers in this repository do exactly
+that when OpenSSL is installed.
 
 ## 8. Checking a record
 
@@ -222,16 +227,21 @@ python3 conformance.py            # the Python implementation
 node js/conformance.mjs           # the JavaScript implementation
 ```
 
-Both must print `12/12 vectors conform`. The two share no code, which is the
+Both must print `15/15 vectors conform`. The two share no code, which is the
 point: a format is implementable when two independent implementations agree on
 every vector. `--arxyne` additionally runs the product's own checker and
 requires the same verdict on every vector, so the product is held to the
 standard rather than the standard to the product.
 
 The negative vectors are derived from a published record by one stated mutation
-each: a changed case value, an unknown version, a removed required field, a
-case that disagrees with its text, a broken signature digest, a broken timestamp
-digest.
+each: a changed case value, an unknown version, a removed required field, a case
+that disagrees with its text, a broken signature digest, a broken timestamp
+digest, a TSA token with one byte changed, and a release record whose file was
+replaced beside it.
+
+A checker may defer two checks and stay honest: verifying signature bytes needs
+an Ed25519 library, and the RFC 3161 chain needs OpenSSL. A deferred check is
+reported as skipped, and the record is then `unverified`, never `valid`.
 
 `vectors/canonical-payloads.json` holds the canonical text of each vector's
 hashed payload, so an implementation that disagrees can diff bytes instead of

@@ -1,0 +1,6 @@
+#USDA 1.0
+(
+    defaultPrim = "ahmed"
+)
+
+def Xform "ahmed" {}

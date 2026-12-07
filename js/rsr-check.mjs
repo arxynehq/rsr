@@ -14,8 +14,11 @@
  * carries the case as text alone.
  */
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
 const VERSIONS = ["1.0", "1.1"];
 const RELEASE_FACTS = [
@@ -110,7 +113,7 @@ function attestationBody(document, withSignature) {
   return body;
 }
 
-export function check(document, witness) {
+export function check(document, witness, base) {
   const checks = [];
   const add = (name, ok, detail = "", skipped = false) =>
     checks.push({ name, state: skipped ? "skipped" : ok ? "ok" : "failed", detail });
@@ -187,14 +190,90 @@ export function check(document, witness) {
       add(`timestamps[${index}].digest`, digest === expected,
         digest === expected ? "" : `entry says ${JSON.stringify(digest)}, the record gives ${JSON.stringify(expected)}`);
     });
-    add("timestamps.chain", false, "the RFC 3161 chain needs OpenSSL; see the specification", true);
+    document.timestamps.forEach((entry, index) => {
+      if (!entry || typeof entry !== "object") return;
+      try {
+        const result = timestampChain(entry, canonical(attestationBody(document, true)));
+        add(`timestamps[${index}].chain`, result.ok, result.detail);
+      } catch (error) {
+        add(`timestamps[${index}].chain`, false, error.message, true);
+      }
+    });
   }
 
-  if (document.release) {
-    add("release.file", false, "not checked here: this checker reads one file", true);
+  if (document.release && base) {
+    // A record can be intact while the file beside it was replaced.
+    const named = String(document.release.file || "");
+    if (named) {
+      let raw = null;
+      try {
+        raw = readFileSync(join(base, named));
+      } catch {
+        raw = null;
+      }
+      if (raw !== null) {
+        const actual = "sha256:" + createHash("sha256").update(raw).digest("hex");
+        add("release.bytes", actual === document.release.file_sha256,
+          actual === document.release.file_sha256
+            ? ""
+            : `${named} hashes to ${actual}, the record says ${document.release.file_sha256}`);
+      }
+    }
   }
 
   return checks;
+}
+
+/** Verify one RFC 3161 token with OpenSSL. Throws when OpenSSL is not installed. */
+function timestampChain(entry, payloadText) {
+  const run = (args, cwd) => {
+    try {
+      return {
+        ok: true,
+        out: execFileSync("openssl", args, { cwd, stdio: ["ignore", "pipe", "pipe"] }),
+      };
+    } catch (error) {
+      if (error.code === "ENOENT") throw new Error("no openssl on PATH; the specification names the command");
+      return { ok: false, out: error.stdout ?? Buffer.alloc(0) };
+    }
+  };
+
+  let response;
+  try {
+    response = Buffer.from(String(entry.response || ""), "base64");
+  } catch {
+    return { ok: false, detail: "the token is not base64" };
+  }
+
+  const work = mkdtempSync(join(tmpdir(), "rsr-"));
+  writeFileSync(join(work, "response.der"), response);
+  writeFileSync(join(work, "payload.bin"), payloadText, "utf8");
+
+  if (!run(["ts", "-reply", "-in", "response.der", "-token_out", "-out", "token.der"], work).ok) {
+    return { ok: false, detail: "the token is not an RFC 3161 response" };
+  }
+  if (!run(["pkcs7", "-inform", "DER", "-in", "token.der", "-print_certs", "-out", "certs.pem"], work).ok) {
+    return { ok: false, detail: "the token carries no certificate" };
+  }
+  const verified = run(
+    ["ts", "-verify", "-in", "response.der", "-data", "payload.bin", "-CAfile", "certs.pem"], work);
+  if (!verified.ok) {
+    return { ok: false, detail: "the token does not verify against the certificates it carries" };
+  }
+
+  const pems = readFileSync(join(work, "certs.pem"), "utf8");
+  const blocks = pems.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) || [];
+  const digests = blocks.map((pem, index) => {
+    const file = join(work, `cert${index}.pem`);
+    writeFileSync(file, pem);
+    const der = run(["x509", "-in", file, "-outform", "DER"], work).out;
+    return createHash("sha256").update(der).digest("hex");
+  });
+  const stated = String(entry.certificate_sha256 || "");
+  if (!digests.includes(stated)) {
+    return { ok: false, detail: `the record pins ${stated}, and the token carries ${JSON.stringify(digests)}` };
+  }
+  return { ok: true, detail: "" };
 }
 
 const isRequired = (name) => REQUIRED.some((prefix) => name === prefix || name.startsWith(prefix));
@@ -227,7 +306,7 @@ function main(argv) {
     return 2;
   }
 
-  const checks = check(document, witness);
+  const checks = check(document, witness, dirname(positional[0]));
   const state = verdict(checks);
   if (asJson) {
     console.log(JSON.stringify({ file: positional[0], verdict: state, checks }, null, 2));

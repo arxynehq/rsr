@@ -27,6 +27,10 @@ from rsr_check import check, verdict
 
 ROOT = Path(__file__).resolve().parent
 
+#: A check a partial implementation may defer, and still be honest: verifying
+#: signature bytes needs an Ed25519 library, and the RFC 3161 chain needs OpenSSL.
+DEFERRABLE = {"signature.value", "timestamps[0].chain"}
+
 #: The stated reason a vector must fail for, and the check that must report it.
 REASONS = {
     "unsupported-version": "rsr",
@@ -35,6 +39,8 @@ REASONS = {
     "case-mismatch": "case",
     "signature-mismatch": "signature.digest",
     "timestamp-mismatch": "timestamps[0].digest",
+    "timestamp-chain-mismatch": "timestamps[0].chain",
+    "release-bytes-mismatch": "release.bytes",
 }
 
 
@@ -58,7 +64,7 @@ def main(argv: list[str]) -> int:
     for vector in manifest["vectors"]:
         path = ROOT / "vectors" / vector["file"]
         document = json.loads(path.read_text(encoding="utf-8"))
-        checks = check(document, witness=vector.get("case_yaml_parsed"))
+        checks = check(document, witness=vector.get("case_yaml_parsed"), base=path.parent)
         failed = {name for name, state, _ in checks if state == "failed"}
         deferred = {name for name, state, _ in checks if state == "skipped"}
         problems = []
@@ -66,6 +72,9 @@ def main(argv: list[str]) -> int:
         if vector["expect"] == "valid":
             if failed:
                 problems.append(f"failed {sorted(failed)}")
+            unproven = deferred - DEFERRABLE
+            if unproven:
+                problems.append(f"unproven {sorted(unproven)}")
         else:
             wanted = REASONS[vector["reason"]]
             if verdict(checks) != "invalid":
