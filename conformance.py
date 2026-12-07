@@ -1,19 +1,29 @@
 #!/usr/bin/env python3
 """Run the vectors in the manifest through rsr_check and report each one.
 
-    conformance.py
+    conformance.py [--arxyne CMD]
 
 An invalid vector must fail the check its stated reason names: a record
 rejected for the wrong reason does not prove the rule it was written for.
+
+``--arxyne`` also runs the product's own checker over every vector and requires
+it to reach the same verdict, so the reference implementation is held to the
+standard rather than the standard to the implementation. Pass the command that
+runs it, for example:
+
+    conformance.py --arxyne "arxyne"
+    conformance.py --arxyne "/path/to/venv/bin/python -m arxyne_platform.cli --quiet"
 """
 
 from __future__ import annotations
 
 import json
+import shlex
+import subprocess
 import sys
 from pathlib import Path
 
-from rsr_check import check, is_required, verdict
+from rsr_check import check, verdict
 
 ROOT = Path(__file__).resolve().parent
 
@@ -28,11 +38,26 @@ REASONS = {
 }
 
 
+def product_agrees(command: list[str], path: Path) -> bool | None:
+    """The product's verdict on one record, or None when it cannot be run."""
+    try:
+        done = subprocess.run([*command, "record", "check", str(path)], capture_output=True, text=True)
+    except OSError:
+        return None
+    return done.returncode == 0
+
+
 def main(argv: list[str]) -> int:
+    engine = None
+    if "--arxyne" in argv:
+        engine = shlex.split(argv[argv.index("--arxyne") + 1])
+
     manifest = json.loads((ROOT / "vectors" / "manifest.json").read_text(encoding="utf-8"))
     failures = 0
+    agreed = compared = 0
     for vector in manifest["vectors"]:
-        document = json.loads((ROOT / "vectors" / vector["file"]).read_text(encoding="utf-8"))
+        path = ROOT / "vectors" / vector["file"]
+        document = json.loads(path.read_text(encoding="utf-8"))
         checks = check(document, witness=vector.get("case_yaml_parsed"))
         failed = {name for name, state, _ in checks if state == "failed"}
         deferred = {name for name, state, _ in checks if state == "skipped"}
@@ -48,12 +73,25 @@ def main(argv: list[str]) -> int:
             if wanted not in failed:
                 problems.append(f"{wanted} did not fail")
 
+        if engine is not None:
+            theirs = product_agrees(engine, path)
+            if theirs is None:
+                problems.append("the product checker could not be run")
+            else:
+                compared += 1
+                agreed += theirs == (vector["expect"] == "valid")
+                if theirs != (vector["expect"] == "valid"):
+                    problems.append(f"the product says {'valid' if theirs else 'invalid'}")
+
         failures += bool(problems)
         marker = "ok  " if not problems else "FAIL"
         note = "; ".join(problems) or (f"deferred {sorted(deferred)}" if deferred else "")
         print(f"{marker} {vector['file']:<32} {vector['expect']:<7} {note}".rstrip())
 
     print(f"{len(manifest['vectors']) - failures}/{len(manifest['vectors'])} vectors conform")
+    if engine is not None:
+        print(f"{agreed}/{compared} vectors agree with the product's own checker")
+        failures += compared - agreed
     return 1 if failures else 0
 
 

@@ -224,7 +224,9 @@ node js/conformance.mjs           # the JavaScript implementation
 
 Both must print `12/12 vectors conform`. The two share no code, which is the
 point: a format is implementable when two independent implementations agree on
-every vector.
+every vector. `--arxyne` additionally runs the product's own checker and
+requires the same verdict on every vector, so the product is held to the
+standard rather than the standard to the product.
 
 The negative vectors are derived from a published record by one stated mutation
 each: a changed case value, an unknown version, a removed required field, a

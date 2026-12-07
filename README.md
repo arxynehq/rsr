@@ -32,7 +32,14 @@ node js/conformance.mjs
 ```
 
 Both must print `12/12 vectors conform`. Before publishing, `python3 sync.py --check`
-confirms the schema copies here are byte-identical to the ones Arxyne publishes. The suites assert not only each vector's
+confirms the schema copies here are byte-identical to the ones Arxyne publishes.
+
+To hold the product to the standard, run the product's own checker over the same
+vectors and require the same verdict:
+
+```sh
+python3 conformance.py --arxyne arxyne
+``` The suites assert not only each vector's
 verdict but the reason it fails for: a record rejected for the wrong reason
 proves nothing.
 
