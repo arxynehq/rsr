@@ -2,8 +2,8 @@
 
 Status: published, 1.1. 1.0 remains published and valid forever.
 
-A record may be read and written without permission. This document, the schemas
-and the vectors are MIT-licensed: copy them, and implement the format.
+A record may be read and written without permission. This document, the schemas and
+the vectors are MIT-licensed: use them in your own product, including one you sell.
 
 ## 1. What a record answers
 
