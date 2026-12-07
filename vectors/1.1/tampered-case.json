@@ -1,0 +1,45 @@
+{
+  "fingerprint": "sha256:2f8eb97bbcc9040582638c08dbf947f4b3789bffc84c386d2aba19815ec53bcb",
+  "inputs": {
+    "case": "{\"angle_of_attack_deg\":0,\"body_resolution\":256,\"freestream_velocity_mps\":30,\"iterations\":1000,\"nprocs\":4,\"reference_area_m2\":2.13}",
+    "case_yaml": "freestream_velocity_mps: 30.0\nreference_area_m2: 2.13\nangle_of_attack_deg: 0.0\nbody_resolution: 128\niterations: 1000\nnprocs: 4\n",
+    "mesh_cache": "none",
+    "parameters": "{\"angle_of_attack_deg\":{\"default\":0,\"override\":false,\"path\":\"angle_of_attack_deg\",\"value\":0},\"body_resolution\":{\"default\":128,\"override\":false,\"path\":\"body_resolution\",\"value\":128},\"iterations\":{\"default\":1000,\"override\":false,\"path\":\"iterations\",\"value\":1000},\"nprocs\":{\"default\":4,\"override\":false,\"path\":\"nprocs\",\"value\":4}}",
+    "solver_cert": "builtin",
+    "solver_image": "unknown",
+    "solver_version": "v0.2.8"
+  },
+  "recorded": {
+    "timestamp": "2026-11-11T08:15:00.000000+00:00",
+    "timestamp_local": "2026-11-11T08:15:00.000000+00:00",
+    "timestamp_zone": "Europe/London"
+  },
+  "result": {
+    "kpis": {
+      "Cd": 0.2873,
+      "Cl": 0.1036
+    },
+    "scalars": {
+      "cells": 33554432,
+      "converged": true,
+      "timesteps_run": 100000,
+      "wall_clock_seconds": 2547.8
+    }
+  },
+  "rsr": "1.1",
+  "run": {
+    "domain": "aero",
+    "id": "run_20261111T081500000000",
+    "product": "ahmed",
+    "solver": "xlb",
+    "timestamp": "2026-11-11T08:15:00.000000+00:00"
+  },
+  "signature": {
+    "alg": "ed25519",
+    "digest": "sha256:9bdb8e68ad758cfe091e25301768ca26fd0604f1ec922d2fd73a4c65163d6beb",
+    "key_id": "ed25519:5107fcbcb346a8e4",
+    "public_key": "Nc3mOSb5A85kuvno8cEhJ7TiNvFxWP27n4cFVkcLPdg=",
+    "signed_at": "2026-12-02T22:02:07Z",
+    "value": "3AO5kJ7d4lDEffp/U7IopSYWIBguwVifLQqqDzkUvhtG/sn4/nPpyqHvU39fCYHkJyDsF3HJIYZlY+Joeo03Aw=="
+  }
+}

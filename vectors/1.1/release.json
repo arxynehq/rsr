@@ -1,0 +1,17 @@
+{
+  "fingerprint": "sha256:91c00aa4f4437a9d4ec925bb324de63588e4ffdf7aab47fde8458706203d507d",
+  "release": {
+    "file": "v0.1.usda",
+    "file_sha256": "sha256:667f6682136cd6ad047acc914de0370ddedeb4975acc42d6750dbf5c0fd430c8",
+    "git_commit": "4ffb11dd",
+    "layers": [
+      "design_intent",
+      "prototype"
+    ],
+    "product": "ahmed",
+    "timestamp": "2026-12-02T21:40:00+00:00",
+    "validation_summary": "aero 2/2 pass",
+    "version": "v0.1"
+  },
+  "rsr": "1.1"
+}

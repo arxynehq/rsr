@@ -1,0 +1,152 @@
+{
+  "spec": "rsr",
+  "vectors": [
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 0,
+        "body_resolution": 128,
+        "freestream_velocity_mps": 30,
+        "iterations": 1000,
+        "nprocs": 4,
+        "reference_area_m2": 2.13
+      },
+      "expect": "valid",
+      "file": "1.0/xlb-aero.json"
+    },
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 2.5,
+        "freestream_velocity_mps": 25,
+        "iterations": 500,
+        "nprocs": 8,
+        "reference_area_m2": 2.13
+      },
+      "expect": "valid",
+      "file": "1.0/archived-no-case.json",
+      "note": "no case; case_yaml alone is the hashed input"
+    },
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 0,
+        "body_resolution": 128,
+        "freestream_velocity_mps": 30,
+        "iterations": 1000,
+        "nprocs": 4,
+        "reference_area_m2": 2.13,
+        "solver_note": "r\u00e9f\u00e9rence d\u00e9bit \ud83d\ude00",
+        "\ufffd": 1,
+        "\ud83d\ude00": 2
+      },
+      "expect": "valid",
+      "file": "1.0/non-ascii.json",
+      "note": "escaping and code-point key order"
+    },
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 0,
+        "body_resolution": 128,
+        "freestream_velocity_mps": 30,
+        "iterations": 1000,
+        "nprocs": 4,
+        "reference_area_m2": 2.13
+      },
+      "expect": "valid",
+      "file": "1.1/signed.json",
+      "note": "signature digest is checked without any crypto library"
+    },
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 2.5,
+        "freestream_velocity_mps": 25,
+        "iterations": 500,
+        "nprocs": 8,
+        "reference_area_m2": 2.13
+      },
+      "expect": "valid",
+      "file": "1.1/timestamped.json",
+      "note": "timestamp digest only; the TSA chain needs an RFC 3161 tool"
+    },
+    {
+      "expect": "valid",
+      "file": "1.1/release.json",
+      "note": "a release record; its file check needs the file beside it and is skipped"
+    },
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 0,
+        "body_resolution": 128,
+        "freestream_velocity_mps": 30,
+        "iterations": 1000,
+        "nprocs": 4,
+        "reference_area_m2": 2.13
+      },
+      "expect": "invalid",
+      "file": "1.1/tampered-case.json",
+      "reason": "fingerprint-mismatch"
+    },
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 0,
+        "body_resolution": 128,
+        "freestream_velocity_mps": 30,
+        "iterations": 1000,
+        "nprocs": 4,
+        "reference_area_m2": 2.13
+      },
+      "expect": "invalid",
+      "file": "1.0/unknown-version.json",
+      "reason": "unsupported-version"
+    },
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 0,
+        "body_resolution": 128,
+        "freestream_velocity_mps": 30,
+        "iterations": 1000,
+        "nprocs": 4,
+        "reference_area_m2": 2.13
+      },
+      "expect": "invalid",
+      "file": "1.0/missing-image.json",
+      "reason": "missing-required"
+    },
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 0,
+        "body_resolution": 128,
+        "freestream_velocity_mps": 30,
+        "iterations": 1000,
+        "nprocs": 4,
+        "reference_area_m2": 2.13
+      },
+      "expect": "invalid",
+      "file": "1.0/case-disagrees.json",
+      "reason": "case-mismatch"
+    },
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 0,
+        "body_resolution": 128,
+        "freestream_velocity_mps": 30,
+        "iterations": 1000,
+        "nprocs": 4,
+        "reference_area_m2": 2.13
+      },
+      "expect": "invalid",
+      "file": "1.1/tampered-signature.json",
+      "reason": "signature-mismatch"
+    },
+    {
+      "case_yaml_parsed": {
+        "angle_of_attack_deg": 2.5,
+        "freestream_velocity_mps": 25,
+        "iterations": 500,
+        "nprocs": 8,
+        "reference_area_m2": 2.13
+      },
+      "expect": "invalid",
+      "file": "1.1/tampered-timestamp.json",
+      "reason": "timestamp-mismatch"
+    }
+  ]
+}

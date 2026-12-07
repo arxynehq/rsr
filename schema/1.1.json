@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.arxyne.com/rsr/1.1/schema.json",
+  "title": "Reproducible Simulation Record",
+  "version": "1.1",
+  "description": "One simulation run or one frozen release, in a form that can be checked by someone who was not there. A record about a run carries every input the fingerprint covers, the fingerprint itself, and the result beside it; a record about a release carries the release's facts and the SHA256 of its bytes. Version 1.1 adds two optional blocks: `signature` (the customer's own Ed25519 signature over the record) and `timestamps` (RFC 3161 timestamps over the signed record). Both are claims ABOUT the record: the fingerprint covers its own payload only, so a signed or timestamped record verifies exactly as a bare one does. A 1.0 record remains valid and is checked by the 1.0 rules; the blocks are the only difference. 'x-rsr-hashed' marks the fields the SHA256 fingerprint is computed over; every other field is carried for the reader and is not hashed. Verification is defined in 'verification' at the end of this document.",
+  "type": "object",
+  "required": [
+    "rsr",
+    "fingerprint"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "rsr": {
+      "description": "The record format version. A checker must refuse a version it does not implement rather than guess. 1.0 records stay valid: 1.1 is additive.",
+      "const": "1.1"
+    },
+    "run": {
+      "description": "Identity of the run. None of it is pinned: the same inputs run twice are two runs and one fingerprint.",
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Run id, as the platform names it."
+        },
+        "product": {
+          "type": "string",
+          "description": "The product this run belongs to."
+        },
+        "domain": {
+          "type": "string",
+          "description": "Physics domain, e.g. 'aero'."
+        },
+        "solver": {
+          "type": "string",
+          "description": "Solver that executed the run."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "When the run was recorded, ISO-8601."
+        },
+        "source": {
+          "type": "string",
+          "description": "Where the record was read from. Informational."
+        }
+      }
+    },
+    "fingerprint": {
+      "description": "SHA256 over `inputs`, in the form `sha256:` + 64 lowercase hex characters.",
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "inputs": {
+      "description": "Everything that defines what ran. Every field here is an input; nothing here is a result.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "solver_image"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "case"
+          ]
+        },
+        {
+          "required": [
+            "case_yaml"
+          ]
+        }
+      ],
+      "properties": {
+        "solver_image": {
+          "description": "The image digest that ran, as `sha256:...`. The string 'unknown' means the digest could not be read, and it hashes as the empty string.",
+          "type": "string",
+          "x-rsr-hashed": true
+        },
+        "solver_version": {
+          "description": "Solver version, from the image's own solver.yaml.",
+          "type": "string",
+          "x-rsr-hashed": true
+        },
+        "solver_cert": {
+          "description": "Solver certificate state at run time: a digest, or 'missing'.",
+          "type": "string",
+          "x-rsr-hashed": true
+        },
+        "case": {
+          "description": "The case as canonical JSON (see 'canonicalCase'), in a string. This is the form the fingerprint hashes, so a checker needs a JSON parser and not a YAML one.",
+          "type": "string",
+          "x-rsr-hashed": true
+        },
+        "case_yaml": {
+          "description": "The case text exactly as sent to the solver. Carried so a person can read the run. Where both are present the hash uses `case`, and a checker must confirm the two agree.",
+          "type": "string",
+          "x-rsr-hashed": false
+        },
+        "parameters": {
+          "description": "The parameter snapshot as canonical JSON, in a string: each parameter's value, default, path and whether it was overridden.",
+          "type": "string",
+          "x-rsr-hashed": true
+        },
+        "geometry": {
+          "description": "SHA256 over the sorted per-file digests of the geometry inputs, as `sha256:...`. Absent when the solver supplies its own geometry.",
+          "type": "string",
+          "x-rsr-hashed": true
+        },
+        "mesh_cache": {
+          "description": "Identity of the mesh cache carried into the run, or 'none'.",
+          "type": "string",
+          "x-rsr-hashed": true
+        },
+        "solver_image_version": {
+          "description": "The release tag behind the digest. Carried, not pinned: the digest already identifies the bytes.",
+          "type": "string",
+          "x-rsr-hashed": false
+        },
+        "attribution_submitter": {
+          "description": "Who ordered the run. Identity, not physics.",
+          "type": "string",
+          "x-rsr-hashed": false
+        },
+        "attribution_job": {
+          "description": "The job the run belongs to. Identity, not physics.",
+          "type": "string",
+          "x-rsr-hashed": false
+        }
+      }
+    },
+    "release": {
+      "description": "The frozen release this record is about. Replaces `inputs`: a release is not a run, and saying it is would make the fingerprint claim something untrue.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product",
+        "version",
+        "timestamp",
+        "file",
+        "file_sha256"
+      ],
+      "properties": {
+        "product": {
+          "type": "string",
+          "description": "The product the release belongs to."
+        },
+        "version": {
+          "type": "string",
+          "description": "The release version, as frozen."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The release's own freeze timestamp, copied from the file."
+        },
+        "git_commit": {
+          "type": "string",
+          "description": "The commit the release was frozen from, when the product lived in git."
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The input layers the release captured."
+        },
+        "validation_summary": {
+          "type": "string",
+          "description": "The gate summary recorded at freeze time, verbatim."
+        },
+        "file": {
+          "type": "string",
+          "description": "The release file's name. A checker looks for it beside this record."
+        },
+        "file_sha256": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "SHA256 of the release file's bytes. The one fact the fingerprint cannot see, which is why `record check` hashes the file when it sits beside the record."
+        }
+      }
+    },
+    "result": {
+      "description": "What the solver returned. Deliberately not pinned: two correct runs of one configuration may differ in the last digits, and a result that cannot be reproduced exactly must not invalidate the record of what was asked.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kpis": {
+          "description": "Every declared KPI the solver reported.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "scalars": {
+          "description": "Every scalar field the solver reported: cell count, wall clock, time steps, convergence.",
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "recorded": {
+      "description": "When and where the run was recorded. Not pinned.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timestamp": {
+          "type": "string"
+        },
+        "timestamp_local": {
+          "type": "string"
+        },
+        "timestamp_zone": {
+          "type": "string"
+        }
+      }
+    },
+    "signature": {
+      "description": "The customer's signature over the record without `signature` and `timestamps`. Optional: an unsigned record is not a failed record.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "alg",
+        "key_id",
+        "public_key",
+        "digest",
+        "signed_at",
+        "value"
+      ],
+      "properties": {
+        "alg": {
+          "const": "ed25519",
+          "description": "Signature algorithm. Ed25519 only, so a verifier has no algorithm agility to get wrong."
+        },
+        "key_id": {
+          "type": "string",
+          "pattern": "^ed25519:[0-9a-f]{16}$",
+          "description": "`ed25519:` plus the first 16 hex characters of SHA256 over the 32-byte raw public key."
+        },
+        "public_key": {
+          "type": "string",
+          "description": "Base64 of the 32-byte raw Ed25519 public key. Embedded so verification needs nothing else."
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "The SHA256 the signature covers: the canonical record without `signature` and `timestamps`."
+        },
+        "signed_at": {
+          "type": "string",
+          "description": "Self-asserted ISO-8601 time. It is not evidence; a timestamp is what proves when."
+        },
+        "value": {
+          "type": "string",
+          "description": "Base64 of the 64-byte Ed25519 signature over the 32 raw digest bytes."
+        }
+      }
+    },
+    "timestamps": {
+      "description": "Timestamps from public RFC 3161 services, each over the record without `timestamps` (so a timestamp also covers the signature when one is present). Optional, and any number may exist: two services agreeing is stronger evidence than one.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "url",
+          "digest",
+          "time",
+          "certificate_sha256",
+          "issued_by",
+          "response"
+        ],
+        "properties": {
+          "kind": {
+            "const": "rfc3161",
+            "description": "The timestamp format. RFC 3161 only, so a checker has nothing to guess."
+          },
+          "url": {
+            "type": "string",
+            "description": "The service that issued it."
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "The SHA256 the service stamped: the canonical record without `timestamps`."
+          },
+          "time": {
+            "type": "string",
+            "description": "The service's own clock, from the token's genTime. This is the only 'when' in the record that is not self-asserted."
+          },
+          "certificate_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA256 of the DER certificate that signed the token. The pin a verifier asserts with `--expect-cert`."
+          },
+          "issued_by": {
+            "type": "string",
+            "description": "The certificate's name, for a reader: `www.freetsa.org`."
+          },
+          "response": {
+            "type": "string",
+            "description": "Base64 of the RFC 3161 response (the signed token), so verification needs nothing but this record."
+          }
+        }
+      }
+    }
+  },
+  "canonicalCase": {
+    "description": "The case text is parsed and re-serialised to one canonical form, so the same case always hashes the same. Rules: (1) object keys sorted by code point; (2) no whitespace between tokens; (3) a float is written to 6 decimal places with trailing zeros stripped, and a whole float is written as an integer; (4) every character outside printable ASCII is escaped as \\uXXXX with lowercase hex digits, a character above U+FFFF as two surrogate escapes; (5) null is written as null. The parsed case must be an object; a case whose parsed form is not an object is wrapped as {\"case\": <value>}, and a case that cannot be parsed at all becomes {\"raw_case_yaml\": <text>}.",
+    "examples": [
+      "{\"alpha\":0.3,\"nprocs\":4}"
+    ]
+  },
+  "verification": {
+    "description": "How to check a record without Arxyne installed. Steps: (1) refuse any `rsr` other than \"1.0\" or \"1.1\"; (2) require `inputs.solver_image` and one of `inputs.case` / `inputs.case_yaml`; (3) build the hash payload described below; (4) serialise it by the rules in 'canonicalCase'; (5) SHA256 it, write `sha256:` and 64 lowercase hex characters, and compare with `fingerprint`; (6) when both `inputs.case` and `inputs.case_yaml` are present, parse the text and confirm its canonical form equals `inputs.case`. A mismatch at step 5 or 6 means the record was altered after it was written; an absent required field means it is incomplete. (7) When `signature` is present: rebuild the canonical record without `signature` and `timestamps`, confirm `signature.digest` equals its SHA256, and verify `signature.value` over the 32 digest bytes with `signature.public_key`; `signature.key_id` must equal the hash of that key. (8) For each `timestamps` entry: rebuild the canonical record without `timestamps` (this includes the signature when present), confirm `digest` equals its SHA256, and verify the RFC 3161 response: status granted, the token's message imprint equals `digest`, the CMS signature verifies against the certificate the token names, that certificate's SHA256 equals `certificate_sha256`, it carries the timeStamping extended key usage, and `time` falls inside its validity window. A signature proves who signed; a timestamp proves the payload existed at `time`. Neither proves the physics is right. Nothing else - not the run id, not the result - affects the verdict. (9) A record carrying a `release` block instead of `inputs` is checked by the same steps 1, 4, 5, 7 and 8, with the hash payload being the release facts `product`, `version`, `timestamp`, `git_commit`, `layers`, `validation_summary`, `file` and `file_sha256`, in that fixed order, absent keys omitted. When the file named in `release.file` sits beside the record, `record check` also hashes it and compares with `file_sha256`: a record can be intact while the file beside it was replaced.",
+    "hashPayload": {
+      "image": "inputs.solver_image, with 'unknown' and absent both read as the empty string",
+      "solver_version": "inputs.solver_version, absent read as the empty string",
+      "solver_cert": "inputs.solver_cert, absent read as the empty string",
+      "case": "inputs.case parsed as JSON; when absent, the parsed form of inputs.case_yaml; absent both, {}",
+      "parameters": "inputs.parameters parsed as JSON; absent, {}",
+      "geometry": "inputs.geometry with any 'sha256:' prefix removed; absent, the empty string",
+      "mesh_cache": "inputs.mesh_cache; absent, the string \"none\"",
+      "(release)": "release.product, release.version, release.timestamp, release.git_commit, release.layers, release.validation_summary, release.file and release.file_sha256, absent keys omitted"
+    },
+    "example": "For the record in examples/xlb-aero.json the payload is {\"image\":\"sha256:...\",\"solver_version\":\"v0.2.8\",\"solver_cert\":\"missing\",\"case\":{...},\"parameters\":{...},\"geometry\":\"\",\"mesh_cache\":\"none\"}, and its canonical form hashes to the record's fingerprint."
+  },
+  "oneOf": [
+    {
+      "required": [
+        "inputs"
+      ],
+      "description": "A record about a run: the fingerprint covers `inputs`."
+    },
+    {
+      "required": [
+        "release"
+      ],
+      "description": "A record about a frozen release: the fingerprint covers `release`."
+    }
+  ]
+}

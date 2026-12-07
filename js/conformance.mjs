@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+/**
+ * Run every vector in the manifest through the JavaScript implementation.
+ *
+ * The same expectations the Python conformance runner applies, so two
+ * implementations written independently must reach the same verdict on every
+ * record. A disagreement is a defect in the specification or in one of them.
+ *
+ * Usage: node conformance.mjs
+ */
+
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { check, verdict } from "./rsr-check.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, "..");
+
+const REASONS = {
+  "unsupported-version": "rsr",
+  "missing-required": "required.inputs.solver_image",
+  "fingerprint-mismatch": "fingerprint",
+  "case-mismatch": "case",
+  "signature-mismatch": "signature.digest",
+  "timestamp-mismatch": "timestamps[0].digest",
+};
+
+const manifest = JSON.parse(readFileSync(join(ROOT, "vectors", "manifest.json"), "utf8"));
+let failures = 0;
+
+for (const vector of manifest.vectors) {
+  const document = JSON.parse(readFileSync(join(ROOT, "vectors", vector.file), "utf8"));
+  const checks = check(document, vector.case_yaml_parsed);
+  const failed = checks.filter((c) => c.state === "failed").map((c) => c.name);
+  const deferred = checks.filter((c) => c.state === "skipped").map((c) => c.name);
+  const problems = [];
+
+  if (vector.expect === "valid") {
+    if (failed.length) problems.push(`failed ${JSON.stringify(failed.sort())}`);
+  } else {
+    const wanted = REASONS[vector.reason];
+    if (verdict(checks) !== "invalid") problems.push(`verdict ${verdict(checks)}, not invalid`);
+    if (!failed.includes(wanted)) problems.push(`${wanted} did not fail`);
+  }
+
+  if (problems.length) failures += 1;
+  const note = problems.join("; ") || (deferred.length ? `deferred ${JSON.stringify(deferred.sort())}` : "");
+  console.log(`${problems.length ? "FAIL" : "ok  "} ${vector.file.padEnd(32)} ${vector.expect.padEnd(7)} ${note}`.trimEnd());
+}
+
+console.log(`${manifest.vectors.length - failures}/${manifest.vectors.length} vectors conform`);
+process.exit(failures ? 1 : 0);

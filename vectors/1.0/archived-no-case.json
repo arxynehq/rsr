@@ -1,0 +1,35 @@
+{
+  "fingerprint": "sha256:c3fa59774288afe8b9f0f380447203fcedc4b8b8e2bb819b84a71ae678670293",
+  "inputs": {
+    "case_yaml": "freestream_velocity_mps: 25.0\nreference_area_m2: 2.13\nangle_of_attack_deg: 2.5\niterations: 500\nnprocs: 8\n",
+    "mesh_cache": "22a11a220302dea0ddd7c05655ae0bd1",
+    "parameters": "{\"angle_of_attack_deg\":{\"default\":0,\"override\":true,\"path\":\"angle_of_attack_deg\",\"value\":2.5},\"iterations\":{\"default\":1000,\"override\":true,\"path\":\"iterations\",\"value\":500},\"nprocs\":{\"default\":4,\"override\":true,\"path\":\"nprocs\",\"value\":8}}",
+    "solver_cert": "builtin",
+    "solver_image": "unknown",
+    "solver_version": "v2312"
+  },
+  "recorded": {
+    "timestamp": "2026-11-08T14:00:15.601705+00:00",
+    "timestamp_local": "2026-11-08T14:00:15.601705+00:00",
+    "timestamp_zone": "Europe/London"
+  },
+  "result": {
+    "kpis": {
+      "Cd": 0.2984,
+      "Cl": 0.1121
+    },
+    "scalars": {
+      "converged": true,
+      "iterations_run": 500,
+      "wall_clock_seconds": 812.4
+    }
+  },
+  "rsr": "1.0",
+  "run": {
+    "domain": "aero",
+    "id": "run_20261108T140015601705",
+    "product": "ahmed",
+    "solver": "openfoam",
+    "timestamp": "2026-11-08T14:00:15.601705+00:00"
+  }
+}
