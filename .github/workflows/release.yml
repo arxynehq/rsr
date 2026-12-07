@@ -27,15 +27,15 @@ jobs:
           mkdir -p "$stage"
           cp -r SPEC.md README.md CHANGELOG.md LICENSE schema vectors js \
                 rsr_check.py conformance.py "$stage/"
-          tar -C /tmp -czf "rsr-$version.tar.gz" "rsr-$version"
-          ( cd /tmp && sha256sum "rsr-$version.tar.gz" > "rsr-$version.tar.gz.sha256" )
+          tar -C /tmp -czf "/tmp/rsr-$version.tar.gz" "rsr-$version"
+          sha256sum "/tmp/rsr-$version.tar.gz" > "/tmp/rsr-$version.tar.gz.sha256"
 
       - name: Run the suite from the extracted archive
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           mkdir -p /tmp/proof
-          tar -C /tmp/proof -xzf "rsr-$version.tar.gz"
+          tar -C /tmp/proof -xzf "/tmp/rsr-$version.tar.gz"
           cd "/tmp/proof/rsr-$version"
           python3 conformance.py | tee /tmp/python-verdict.txt
           node js/conformance.mjs | tee /tmp/node-verdict.txt
@@ -78,4 +78,4 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "RSR $version" \
             --notes-file /tmp/notes.md \
-            "rsr-$version.tar.gz" "rsr-$version.tar.gz.sha256"
+            "/tmp/rsr-$version.tar.gz" "/tmp/rsr-$version.tar.gz.sha256"
