@@ -22,6 +22,7 @@ at [docs.arxyne.com/rsr](https://docs.arxyne.com/rsr/).
 | `conformance.py` | runs every vector through the Python checker |
 | `js/rsr-check.mjs` | a second implementation in JavaScript, standard library only |
 | `js/conformance.mjs` | runs every vector through the JavaScript implementation |
+| `sync.py` | copies the published schemas from the product checkout, or checks the copies |
 
 ## Running the suite
 
@@ -30,7 +31,8 @@ python3 conformance.py
 node js/conformance.mjs
 ```
 
-Both must print `12/12 vectors conform`. The suites assert not only each vector's
+Both must print `12/12 vectors conform`. Before publishing, `python3 sync.py --check`
+confirms the schema copies here are byte-identical to the ones Arxyne publishes. The suites assert not only each vector's
 verdict but the reason it fails for: a record rejected for the wrong reason
 proves nothing.
 
@@ -52,3 +54,7 @@ goes wrong. `vectors/canonical-payloads.json` holds the exact byte strings each
 vector hashes, so an implementation that disagrees can diff bytes instead of
 guessing.
 
+## Licence
+
+MIT. Copy the code, the schemas, the vectors and the specification text; the
+format is only useful if anyone can implement it.
