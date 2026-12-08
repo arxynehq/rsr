@@ -2,9 +2,9 @@
 /**
  * Run every vector in the manifest through the JavaScript implementation.
  *
- * The same expectations the Python conformance runner applies, so two
- * implementations written independently must reach the same verdict on every
- * record. A disagreement is a defect in the specification or in one of them.
+ * It applies the same expectations as `conformance.py`, so both implementations
+ * must reach the same verdict on every record. A disagreement is a defect in
+ * `SPEC.md` or in one of the implementations.
  *
  * Usage: node conformance.mjs
  */
@@ -29,7 +29,7 @@ const REASONS = {
   "release-bytes-mismatch": "release.bytes",
 };
 
-/** A check a partial implementation may defer, and still be honest. */
+/** Checks a partial implementation may skip. A skipped check leaves the record unverified. */
 const DEFERRABLE = new Set(["timestamps[0].chain", "signature.value"]);
 
 const manifest = JSON.parse(readFileSync(join(ROOT, "vectors", "manifest.json"), "utf8"));

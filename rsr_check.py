@@ -1,30 +1,28 @@
 #!/usr/bin/env python3
-"""Check one Reproducible Simulation Record without Arxyne installed.
+"""Check one Reproducible Simulation Record.
 
     rsr_check.py RECORD.json [--json]
 
-Exit status is 0 when the record verifies, 1 when it does not, 2 when the file
-cannot be read as JSON, and 3 when the record cannot be checked here: the
-fingerprint is computable from `inputs.case`, so a record that carries the case
-as text alone needs a YAML parser or the parsed witness in `vectors/manifest.json`.
+Exit status: 0 valid, 1 invalid, 2 the file is not a readable record, 3 unverified.
+A record is unverified when a check cannot run here. The fingerprint is computed
+from `inputs.case`, so a record that carries its case as text alone needs a YAML
+parser, or the parsed case in `vectors/manifest.json`.
 
-This is a deliberately small implementation of the published format: Python's
-standard library only, one file, no imports from Arxyne. It exists to show that
-the format can be implemented from the specification, and to be what a new
-implementation is compared against.
+This implementation uses the Python standard library only and imports nothing
+from Arxyne. Read it as a worked example of `rsr/1.1` from `SPEC.md`.
 
 What it checks: the version, the required fields, the fingerprint, and that the
-case text and the hashed case describe one run. When a record is signed it
-checks the signature's digest, key id and signature bytes, and when it carries
-timestamps it checks each digest. Verifying the signature bytes needs an Ed25519
-implementation; without one that check is reported as skipped.
+case text and the hashed case describe one run. A signed record has its digest,
+key id and signature checked. A record with timestamps has each digest checked.
+Verifying the signature bytes needs an Ed25519 library; without one that check is
+skipped and the record is unverified.
 
-The RFC 3161 chain is verified with OpenSSL when it is on the path: the token
-must verify against the certificates it carries, and the certificate the record
-pins must be one of them. Without OpenSSL that check is reported as skipped,
-with the command to run by hand.
+The RFC 3161 chain is verified with OpenSSL when it is on the path. The token must
+verify against the certificates it carries, and the certificate the record pins
+must be one of them. Without OpenSSL the check is skipped, and the command to run
+by hand is in `SPEC.md`, section 7.
 
-No record can prove the physics.
+A record proves its inputs, not the physics. Reference cases cover the physics.
 """
 
 from __future__ import annotations
@@ -58,15 +56,15 @@ REQUIRED = ("rsr", "required.", "fingerprint", "case", "inputs")
 
 
 class Unverifiable(Exception):
-    """The fingerprint cannot be rebuilt here, for a stated reason."""
+    """The fingerprint cannot be rebuilt here. The message gives the reason."""
 
 
 def canonical(value) -> str:
-    """The canonical JSON text of a value, byte for byte as the format defines it.
+    """The canonical JSON text of a value, byte for byte as `SPEC.md` section 4 defines it.
 
-    Keys sorted by code point, no whitespace, and a float written to 6 decimal
-    places with trailing zeros stripped and a whole value written as an integer.
-    Strings use JSON escapes for every character outside printable ASCII.
+    Keys sort by code point. There is no whitespace. A float has six decimal places
+    with trailing zeros removed, and a whole number is written as an integer. Every
+    character outside printable ASCII is escaped.
     """
     if value is None:
         return "null"
@@ -99,7 +97,7 @@ def sha256_text(text: str) -> str:
 
 
 def parse_field(inputs: dict, key: str):
-    """A stored canonical-JSON field, as data. Object or string, both mean the same."""
+    """A canonical-JSON field, read as data. The field may hold an object or its text."""
     raw = inputs.get(key)
     if raw in (None, ""):
         return None
@@ -111,7 +109,7 @@ def parse_field(inputs: dict, key: str):
 
 
 def case_from_text(text: str):
-    """Parse a case's YAML the way the writer did, when a YAML parser is installed."""
+    """Parse a case's YAML the way the writer parsed it. Needs a YAML parser."""
     try:
         import yaml
     except ImportError as exc:
@@ -124,7 +122,7 @@ def hash_payload(document: dict, witness=None) -> dict:
     """The structure the fingerprint covers, rebuilt from the record alone.
 
     ``witness`` is the parsed form of ``inputs.case_yaml``, supplied by a caller
-    that has a YAML parser or by the vector manifest. The format stores the
+    that has a YAML parser, or by the vector manifest. The format stores the
     parsed case as ``inputs.case`` precisely so a checker needs no YAML; the
     witness serves only records written before that field existed.
     """
@@ -157,7 +155,7 @@ def attestation_body(document: dict, *, with_signature: bool) -> dict:
 
 
 def ed25519_verify(public_key: bytes, signature: bytes, message: bytes) -> bool:
-    """Verify Ed25519 when an implementation is installed; raise LookupError when not."""
+    """Verify an Ed25519 signature. Raises LookupError when no implementation is installed."""
     try:
         from cryptography.exceptions import InvalidSignature
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -171,15 +169,15 @@ def ed25519_verify(public_key: bytes, signature: bytes, message: bytes) -> bool:
 
 
 def timestamp_chain(entry: dict, payload_text: str) -> tuple[bool, str]:
-    """Verify one RFC 3161 token with OpenSSL: (ok, detail).
+    """Verify one RFC 3161 token with OpenSSL. Returns (ok, detail).
 
-    The token is checked against the certificates it carries, and the
-    certificate the record pins must be one of them. Trust on a stranger's
-    record comes from that pin, not from a certificate bundle on this machine.
+    The token is checked against the certificates it carries. The certificate the
+    record pins must be one of them. Trust comes from that pin, not from a
+    certificate bundle on the checking machine.
     """
     openssl = shutil.which("openssl")
     if not openssl:
-        raise LookupError("no openssl on PATH; the specification names the command")
+        raise LookupError("no openssl on PATH; SPEC.md section 7 gives the command")
     try:
         response = base64.b64decode(str(entry.get("response") or ""), validate=True)
     except (binascii.Error, ValueError) as exc:
@@ -224,7 +222,7 @@ def timestamp_chain(entry: dict, payload_text: str) -> tuple[bool, str]:
 
 
 def check(document: dict, witness=None, base: Path | None = None) -> list[tuple[str, str, str]]:
-    """Every check as ``(name, state, detail)`` with state ok, failed or skipped."""
+    """Every check as ``(name, state, detail)``. State is ok, failed or skipped."""
     checks: list[tuple[str, str, str]] = []
 
     def add(name: str, ok: bool, detail: str = "", skipped: bool = False) -> None:
@@ -341,9 +339,10 @@ def check(document: dict, witness=None, base: Path | None = None) -> list[tuple[
 
     release = document.get("release")
     if isinstance(release, dict):
-        # The file a release record names may sit beside it. Absent is not a
-        # failure: a record travels on its own. Present, it must be the file the
-        # record names, because a record can be intact while its file was replaced.
+        # A release record names a file. The file may sit beside the record. If it
+        # is absent, the check is skipped, because a record can travel on its own.
+        # If it is present, its bytes must match the record, because a record can be
+        # intact while the file beside it was replaced.
         beside = (base or Path.cwd()) / str(release.get("file") or "")
         if beside.is_file():
             actual = "sha256:" + hashlib.sha256(beside.read_bytes()).hexdigest()
@@ -359,7 +358,7 @@ def is_required(name: str) -> bool:
 
 
 def verdict(checks: list[tuple[str, str, str]]) -> str:
-    """One of ``valid``, ``invalid`` or ``unverified``."""
+    """Return ``valid``, ``invalid`` or ``unverified``."""
     if any(state == "failed" for _, state, _ in checks):
         return "invalid"
     if any(state == "skipped" and is_required(name) for name, state, _ in checks):

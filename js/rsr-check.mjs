@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 /**
- * Check one Reproducible Simulation Record without any dependency.
+ * Check one Reproducible Simulation Record. Uses only Node's standard library.
  *
- * A second implementation of rsr/1.0 and rsr/1.1, written from the
- * specification and sharing no code with the Python reference. It exists to
- * prove the format is implementable by someone else: if two implementations
- * agree on every vector, the specification is doing its job.
+ * This is a second implementation of rsr/1.0 and rsr/1.1. It is written from
+ * `SPEC.md` and shares no code with `rsr_check.py`. Two implementations that agree
+ * on every vector show that the specification is complete enough to implement.
  *
  * Usage: node rsr-check.mjs RECORD.json [--witness WITNESS.json] [--json]
  *
- * Exit 0 valid, 1 invalid, 2 unreadable, 3 unverified. `--witness` names a
- * JSON file holding the parsed form of the record's case, for a record that
- * carries the case as text alone.
+ * Exit status: 0 valid, 1 invalid, 2 unreadable, 3 unverified. `--witness` names a
+ * JSON file holding the parsed form of the record's case, for a record that carries
+ * the case as text alone.
  */
 
 import { execFileSync } from "node:child_process";
@@ -27,13 +26,13 @@ const RELEASE_FACTS = [
 ];
 const REQUIRED = ["rsr", "required.", "fingerprint", "case", "inputs"];
 
-/** JSON escapes for everything outside printable ASCII, as the format requires. */
+/** Escapes every character outside printable ASCII, as `SPEC.md` section 4 requires. */
 function escapeString(value) {
   return JSON.stringify(value).replace(/[\u0080-\uffff]/g, (c) =>
     "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 
-/** Compare two strings by code point, which differs from UTF-16 code unit order. */
+/** Compares two strings by code point. This order differs from UTF-16 code unit order. */
 function byCodePoint(a, b) {
   const left = [...a];
   const right = [...b];
@@ -44,7 +43,7 @@ function byCodePoint(a, b) {
   return left.length - right.length;
 }
 
-/** The canonical JSON text of a value, byte for byte as the format defines it. */
+/** The canonical JSON text of a value, byte for byte, as `SPEC.md` section 4 defines it. */
 export function canonical(value) {
   if (value === null) return "null";
   if (value === true) return "true";
@@ -202,7 +201,7 @@ export function check(document, witness, base) {
   }
 
   if (document.release && base) {
-    // A record can be intact while the file beside it was replaced.
+    // The record's bytes must match the file it names, because the file can be replaced.
     const named = String(document.release.file || "");
     if (named) {
       let raw = null;
@@ -233,7 +232,7 @@ function timestampChain(entry, payloadText) {
         out: execFileSync("openssl", args, { cwd, stdio: ["ignore", "pipe", "pipe"] }),
       };
     } catch (error) {
-      if (error.code === "ENOENT") throw new Error("no openssl on PATH; the specification names the command");
+      if (error.code === "ENOENT") throw new Error("no openssl on PATH; SPEC.md section 7 gives the command");
       return { ok: false, out: error.stdout ?? Buffer.alloc(0) };
     }
   };

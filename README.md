@@ -1,13 +1,12 @@
-# RSR — the Reproducible Simulation Record
+# RSR, the Reproducible Simulation Record
 
-Someone sends you a simulation result and a `.json` file. The file is how you check
-the result without trusting the person who sent it.
+Every simulation run, on one record: what was modelled, which solver, what came out.
 
-A record holds the inputs a run was given, a SHA256 over those inputs, and the result
-beside it. Recompute the hash and you know whether the inputs changed after the run
-was written — with no network, no container, and nothing installed from us.
+A record holds the inputs a run was given, a SHA256 fingerprint over those inputs, and the
+result beside them. Anyone can recompute the fingerprint and see whether the inputs changed
+after the run was written. No network, no container, and nothing to install from us.
 
-## If someone sent you a record
+## Check a record
 
 ```sh
 git clone https://github.com/arxynehq/rsr
@@ -15,63 +14,60 @@ cd rsr
 python3 rsr_check.py the-record.json
 ```
 
-It prints every check by name, and exits non-zero when the record does not hold.
-Nothing of ours is installed and no network is used. Add `--json` for a machine-readable
-answer.
+The checker prints each check by name. It exits 0 when the record is valid, 1 when it is
+invalid, 3 when it cannot be verified on your machine, and 2 when the file is not a readable
+record. Add `--json` for a machine-readable result.
 
-**Three verdicts, never two.** A check that cannot run on your machine is reported as
-skipped and the verdict becomes `unverified` — never `valid`. Exit is 0 for valid, 1 for
-invalid, 3 for unverified.
+A check that cannot run on your machine is reported as skipped. The verdict is then
+`unverified`, never `valid`.
 
-Two checks need a library, and the rest run without one:
+Two checks need a library. The rest run with the Python standard library alone.
 
-- A record that carries its case as YAML text needs `pyyaml` to compare that text with
-  the hashed inputs. Most records from a run do.
-- A signed record needs `cryptography` to verify the signature bytes. Without it the
-  signature's key, id and digest are still checked.
+- A record that carries its case as YAML text needs `pyyaml` to compare that text with the
+  hashed inputs. Most records from a run do.
+- A signed record needs `cryptography` to verify the signature. Without it, the key id and
+  digest are still checked.
 
 ```sh
 pip install pyyaml cryptography
 ```
 
-A timestamp's own signature needs `openssl` on the PATH; without it the chain check is
-skipped and the record is `unverified`, not valid.
+A timestamp needs `openssl` on the PATH. Without it, the timestamp chain is skipped and the
+record is `unverified`.
 
-## If you write software that reads records
+## Build a checker
 
-- `SPEC.md` — the format: canonical JSON, the hash payload, the two optional claims.
-- `schema/` — the JSON schemas, for the validator you already have.
-- `vectors/` — 15 records, each with the verdict it must reach.
-- `rsr_check.py` and `js/rsr-check.mjs` — two checkers that share no code. Read one as
-  a worked example in Python, the other in JavaScript.
+- `SPEC.md`: the format, the canonical JSON, the fingerprint, and the two optional blocks.
+- `schema/`: the JSON schemas for `rsr/1.0` and `rsr/1.1`.
+- `vectors/`: 15 records, each with the verdict it must reach.
+- `rsr_check.py` and `js/rsr-check.mjs`: two checkers that share no code. Read either as a
+  worked example.
 
-Check your implementation against the same records:
+Test your checker against the same records:
 
 ```sh
 python3 conformance.py
 node js/conformance.mjs
 ```
 
-A record that must fail names the check that must fail, so a checker that rejects
-everything cannot pass. `vectors/canonical-payloads.json` holds the exact bytes each
-record hashes, so a disagreement is a diff rather than an argument.
+Each record that must fail names the check that must fail. A checker that rejects everything
+does not pass. `vectors/canonical-payloads.json` holds the exact bytes each record hashes, so
+a disagreement shows as a diff.
 
 ## What a record proves
 
-- These inputs are the inputs the fingerprint covers.
-- Nobody changed the record after it was written.
-- Any named key signed it, and any named timestamp service saw it, at the time stated.
+- The inputs are the ones the fingerprint covers.
+- The record has not changed since it was written.
+- A named key signed it, and a named timestamp service saw it, at the time stated.
 
-It does not prove the physics is right. Reference cases do that; a file check cannot.
+A record does not prove the physics is right. Reference cases do that.
 
 ## Versions
 
-`rsr/1.1` is current. `rsr/1.0` stays published and keeps verifying: 1.1 adds two
-optional blocks and moves no field. A checker refuses a version it does not implement
-rather than guess at it.
+`rsr/1.1` is current. `rsr/1.0` stays published and keeps verifying. `rsr/1.1` adds two
+optional blocks and moves no field. A checker refuses a version it does not implement.
 
-The record format is also documented at [docs.arxyne.com/rsr](https://docs.arxyne.com/rsr/),
-which is where every record's schema identifies itself.
+The format is also documented at [docs.arxyne.com/rsr](https://docs.arxyne.com/rsr/).
 
 ## Licence
 

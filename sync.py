@@ -3,10 +3,10 @@
 
     sync.py [--check] [--from DIR]
 
-Arxyne publishes the schemas (docs.arxyne.com serves them, and every record's
-`$id` names one), so this repository holds copies, never an original. Run
-without ``--check`` after a schema release; run with ``--check`` before
-publishing this repository, when the copies must be byte-identical.
+The schemas are published at docs.arxyne.com, and each record's `$id` names one.
+This repository holds copies, not originals. Without ``--check``, the script
+replaces each copy that differs from its source. With ``--check``, it fails if
+any copy differs, so the copies match the source byte for byte.
 """
 
 from __future__ import annotations

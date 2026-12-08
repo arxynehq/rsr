@@ -3,13 +3,12 @@
 
     conformance.py [--arxyne CMD]
 
-An invalid vector must fail the check its stated reason names: a record
-rejected for the wrong reason does not prove the rule it was written for.
+An invalid vector must fail the check its stated reason names. A record rejected
+for a different reason does not test the rule it was written for.
 
-``--arxyne`` also runs the product's own checker over every vector and requires
-it to reach the same verdict, so the reference implementation is held to the
-standard rather than the standard to the implementation. Pass the command that
-runs it, for example:
+``--arxyne`` also runs the product's own checker over every vector, and requires
+the same verdict. The product's checker is then tested against the same vectors
+as any other implementation. Pass the command that runs it, for example:
 
     conformance.py --arxyne "arxyne"
     conformance.py --arxyne "/path/to/venv/bin/python -m arxyne_platform.cli --quiet"
@@ -27,11 +26,12 @@ from rsr_check import check, verdict
 
 ROOT = Path(__file__).resolve().parent
 
-#: A check a partial implementation may defer, and still be honest: verifying
-#: signature bytes needs an Ed25519 library, and the RFC 3161 chain needs OpenSSL.
+#: Checks a partial implementation may skip. Verifying signature bytes needs an
+#: Ed25519 library, and the RFC 3161 chain needs OpenSSL. A skipped check leaves
+#: the record unverified.
 DEFERRABLE = {"signature.value", "timestamps[0].chain"}
 
-#: The stated reason a vector must fail for, and the check that must report it.
+#: The reason each invalid vector is written to test, and the check that must fail.
 REASONS = {
     "unsupported-version": "rsr",
     "missing-required": "required.inputs.solver_image",
